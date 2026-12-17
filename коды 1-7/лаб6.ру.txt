@@ -1,0 +1,73 @@
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Модель ферромагнитного резонанса с затуханием.
+# Система СГС: H - Э (Oe), M0 - Гс, gamma - с^-1 Э^-1.
+
+GAMMA = 1.76e7          # гиромагнитное отношение, с^-1 Э^-1
+M0 = 1700.0             # намагниченность насыщения, Гс (примерное значение для Fe)
+FREQ = 9.4e9            # частота СВЧ-поля, Гц (Х-диапазон)
+H_RF = 1.0              # амплитуда переменного поля, Э
+ALPHA = 0.05            # безразмерный параметр затухания
+
+def susceptibility_parts(H, frequency, alpha, m0=M0, gamma=GAMMA):
+    """Вещественная и мнимая части диагональной восприимчивости."""
+    omega = 2.0 * np.pi * frequency
+    omega0 = gamma * H
+    den = (omega0**2 - (1.0 + alpha**2) * omega**2)**2 \
+          + (2.0 * alpha * omega * omega0)**2
+
+    chi_real = (gamma * m0 * omega0 *
+                (omega0**2 - (1.0 + alpha**2) * omega**2)) / den
+    chi_imag = (alpha * gamma * m0 * omega *
+                (omega0**2 + (1.0 + alpha**2) * omega**2)) / den
+    return chi_real, chi_imag
+
+def absorbed_power(H, frequency, alpha, h_rf=H_RF):
+    """Средняя поглощаемая мощность на единицу объёма с точностью до принятой нормировки."""
+    omega = 2.0 * np.pi * frequency
+    _, chi_imag = susceptibility_parts(H, frequency, alpha)
+    return 0.5 * omega * h_rf**2 * chi_imag
+
+def main():
+    omega = 2.0 * np.pi * FREQ
+    h_res = omega / GAMMA
+    print("Частота:", FREQ / 1e9, "ГГц")
+    print("Расчетное резонансное поле H_res = omega/gamma:",
+          round(h_res, 2), "Э")
+    print("Параметр затухания alpha =", ALPHA)
+
+    fields = np.linspace(0.65 * h_res, 1.35 * h_res, 1200)
+    power = absorbed_power(fields, FREQ, ALPHA)
+    peak_index = np.argmax(power)
+    print("Поле максимума поглощения:",
+          round(fields[peak_index], 2), "Э")
+
+    plt.figure(figsize=(8, 5))
+    plt.plot(fields, power / np.max(power), label=f"alpha = {ALPHA}")
+    plt.axvline(h_res, color="gray", linestyle="--",
+                label=r"$H_{res}=\omega/\gamma$")
+    plt.xlabel("Постоянное магнитное поле H, Э")
+    plt.ylabel("Нормированная поглощаемая мощность")
+    plt.title("Спектр ферромагнитного резонанса")
+    plt.grid(True)
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig("lab6_fmr_spectrum.png", dpi=200)
+    plt.show()
+
+    plt.figure(figsize=(8, 5))
+    for alpha in (0.02, 0.05, 0.10):
+        p = absorbed_power(fields, FREQ, alpha)
+        plt.plot(fields, p / np.max(p), label=f"alpha = {alpha}")
+    plt.xlabel("Постоянное магнитное поле H, Э")
+    plt.ylabel("Нормированная поглощаемая мощность")
+    plt.title("Влияние затухания на ширину резонансной линии")
+    plt.grid(True)
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig("lab6_fmr_damping.png", dpi=200)
+    plt.show()
+
+if __name__ == "__main__":
+    main()
